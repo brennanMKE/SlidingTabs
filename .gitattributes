@@ -1,0 +1,25 @@
+# Normalize line endings on checkin; auto-detect text vs binary on checkout.
+* text=auto eol=lf
+
+# Swift sources
+*.swift     text diff=swift
+*.md        text
+*.yml       text
+*.yaml      text
+*.json      text
+*.plist     text
+
+# Binary assets — never line-end munge or diff as text.
+*.gif       binary
+*.png       binary
+*.jpg       binary
+*.jpeg      binary
+*.pdf       binary
+*.zip       binary
+
+# Exclude non-source from GitHub language stats and release archives.
+SlidingTabs.gif         linguist-documentation
+*.gif                   export-ignore
+.github/                export-ignore
+.gitattributes          export-ignore
+.gitignore              export-ignore
