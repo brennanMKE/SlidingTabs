@@ -40,6 +40,8 @@ public struct SlidingTabBar<Item: Identifiable, Chip: View>: View where Item.ID:
     private let onReorderCommit: (() -> Void)?
     private let onAdd: (() -> Void)?
     private let chip: (Item, Bool) -> Chip
+    /// The "+" button's context menu; empty means no context menu.
+    var addMenuItems: [SlidingTabBarAddMenuItem] = []
 
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -105,6 +107,44 @@ public struct SlidingTabBar<Item: Identifiable, Chip: View>: View where Item.ID:
         self.chip = chip
     }
 
+    /// Creates a sliding tab bar whose "+" button also has a context menu.
+    ///
+    /// Takes the same parameters as the other initializer, plus:
+    ///   - addMenuItems: The items of the "+" button's context menu, in
+    ///     order. Empty (or `onAdd` nil) means no context menu, as with the
+    ///     other initializer.
+    public init(
+        items: Binding<[Item]>,
+        activeID: Binding<Item.ID?>,
+        spacing: CGFloat = 6,
+        defaultItemWidth: CGFloat = 200,
+        barHeight: CGFloat = 36,
+        horizontalPadding: CGFloat = 12,
+        verticalPadding: CGFloat = 6,
+        onReorderCommit: (() -> Void)? = nil,
+        onAdd: (() -> Void)? = nil,
+        addMenuItems: [SlidingTabBarAddMenuItem],
+        @ViewBuilder chip: @escaping (Item, Bool) -> Chip
+    ) {
+        self.init(
+            items: items,
+            activeID: activeID,
+            spacing: spacing,
+            defaultItemWidth: defaultItemWidth,
+            barHeight: barHeight,
+            horizontalPadding: horizontalPadding,
+            verticalPadding: verticalPadding,
+            onReorderCommit: onReorderCommit,
+            onAdd: onAdd,
+            chip: chip
+        )
+        self.addMenuItems = addMenuItems
+    }
+
+    static func showsAddMenu(onAdd: (() -> Void)?, items: [SlidingTabBarAddMenuItem]) -> Bool {
+        onAdd != nil && !items.isEmpty
+    }
+
     public var body: some View {
         HStack(spacing: 0) {
             scrollingTabs
@@ -113,7 +153,7 @@ public struct SlidingTabBar<Item: Identifiable, Chip: View>: View where Item.ID:
                 .zIndex(1)
 
             if let onAdd {
-                AddButton(action: onAdd)
+                AddButton(action: onAdd, menuItems: Self.showsAddMenu(onAdd: onAdd, items: addMenuItems) ? addMenuItems : [])
                     .padding(.trailing, horizontalPadding)
             }
         }

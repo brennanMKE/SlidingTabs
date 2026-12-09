@@ -104,6 +104,23 @@ SlidingTabBar(items: $tabs, activeID: $activeID) { tab, isActive in
 | `onReorderCommit` | `nil` | Called once after a drop mutates the items array. |
 | `onAdd` | `nil` | If non-nil, renders a "+" button after the chips. |
 
+To give the "+" button a context menu, use the initializer that takes
+`addMenuItems:`. An empty list, or no `onAdd`, means no context menu.
+
+```swift
+SlidingTabBar(
+    items: $tabs,
+    activeID: $activeID,
+    onAdd: { tabs.append(Tab()) },
+    addMenuItems: [
+        SlidingTabBarAddMenuItem(id: "new", title: "New Tab") { tabs.append(Tab()) },
+        SlidingTabBarAddMenuItem(id: "remote", title: "New Remote Tab", systemImage: "network") { openRemote() },
+    ]
+) { tab, isActive in
+    TabChip(title: tab.title, isActive: isActive)
+}
+```
+
 ## How the drag works
 
 The HStack does all layout for non-dragged chips — no per-chip `.offset(x:)` compensation. The dragged chip is a separate floating overlay that follows the cursor 1:1. Its own cell in the HStack becomes a transparent gap of the same width, which moves to the slot where the chip would land; SwiftUI animates the neighbors as the HStack reflows. The items array changes once, on drop. A cancelled drag changes nothing.

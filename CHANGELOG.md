@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `SlidingTabBarAddMenuItem` and a `SlidingTabBar` initializer with `addMenuItems:`, which gives the "+" button a context menu. The existing initializer is unchanged and shows no context menu.
+
 ## [1.0.2] - 2026-12-21
 
 ### Added
