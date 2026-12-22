@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Holding a dragged tab near either edge scrolls the bar, so a tab can be moved anywhere in an overflowing row in one drag.
+
 ## [1.0.1] - 2026-12-21
 
 ### Added

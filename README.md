@@ -7,7 +7,7 @@ A Safari-style horizontal tab bar for SwiftUI with drag-to-reorder. Bring your o
 ## Features
 
 - Drag-to-reorder — the dragged chip floats above the bar while neighbors slide to open a gap where it will land. On iOS and iPadOS, press and hold a tab to start dragging.
-- Scrolls horizontally when tabs do not fit, and keeps the active tab in view.
+- Scrolls horizontally when tabs do not fit, and keeps the active tab in view. Holding a dragged tab near an edge scrolls the bar.
 - Supports VoiceOver (including reordering with "Move Left" and "Move Right" actions), Dynamic Type, Reduce Motion, and right-to-left layouts.
 - Variable chip widths, measured per-chip via `onGeometryChange`.
 - Safari-style swap threshold: a chip swaps the instant the cursor enters another chip's `[anchorX, anchorX + width)` range.

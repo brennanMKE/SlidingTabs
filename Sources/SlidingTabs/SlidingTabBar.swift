@@ -8,7 +8,8 @@ import SwiftUI
 ///
 /// Tabs that do not fit scroll horizontally, and the active tab is kept in
 /// view. On macOS a drag starts a reorder right away; on iOS and iPadOS press
-/// and hold first, so a swipe can scroll the bar.
+/// and hold first, so a swipe can scroll the bar. Holding a dragged tab near
+/// either edge scrolls the bar in that direction.
 ///
 /// ## Reorder model
 ///
@@ -52,9 +53,11 @@ public struct SlidingTabBar<Item: Identifiable, Chip: View>: View where Item.ID:
     @State private var gapSlot = 0
     /// Resets when the gesture ends for any reason, including cancellation.
     @GestureState private var isGestureActive = false
-    /// Width of all chips plus the horizontal padding.
+    /// Width of the row including the horizontal padding.
     @State private var contentWidth: CGFloat?
     @State private var viewportWidth: CGFloat = 0
+    @State private var scrollPosition = ScrollPosition()
+    @State private var scrollTracker = ScrollTracker()
 
     /// Creates a sliding tab bar.
     ///
@@ -122,13 +125,16 @@ public struct SlidingTabBar<Item: Identifiable, Chip: View>: View where Item.ID:
         ScrollViewReader { scroller in
             ScrollView(.horizontal) {
                 tabs
+                    // Padding rather than content margins: `scrollTo(x:)`
+                    // does not account for margins consistently.
+                    .padding(.horizontal, horizontalPadding)
                     .padding(.vertical, verticalPadding)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
-                        contentWidth = width + horizontalPadding * 2
-                    }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
             }
-            // Margins rather than padding, so `scrollTo` keeps the inset.
-            .contentMargins(.horizontal, horizontalPadding, for: .scrollContent)
+            .scrollPosition($scrollPosition)
+            .onScrollGeometryChange(for: ScrollGeometry.self) { $0 } action: { _, geometry in
+                scrollTracker.update(with: geometry, isRightToLeft: isRightToLeft)
+            }
             .scrollIndicators(.never)
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             // Clip only the sides, and only when scrolling, so the floating
@@ -136,10 +142,12 @@ public struct SlidingTabBar<Item: Identifiable, Chip: View>: View where Item.ID:
             .scrollClipDisabled()
             .clipShape(SideClip(isEnabled: isOverflowing))
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewportWidth = $0 }
+            .coordinateSpace(.named(viewportSpace))
+            .task(id: drag?.id) { await scrollWhileDraggingAtEdge() }
             .onChange(of: activeID, initial: true) { _, newID in
                 guard let newID else { return }
                 withAnimation(reduceMotion ? nil : .default) {
-                    scroller.scrollTo(newID)
+                    scroller.scrollTo(RevealTarget(id: newID))
                 }
             }
         }
@@ -158,6 +166,13 @@ public struct SlidingTabBar<Item: Identifiable, Chip: View>: View where Item.ID:
                 }
             }
             .fixedSize(horizontal: true, vertical: false)
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.frame(in: .named(viewportSpace)).minX
+            } action: { rowMinX in
+                scrollTracker.rowMinX = rowMinX
+                // The row scrolled under the pointer: keep the tab with it.
+                if drag != nil { updateDrag(to: scrollTracker.pointerX - rowMinX) }
+            }
             // The gesture lives on this stable parent HStack — its identity
             // does not change when chip cells re-render, so the gesture stays
             // alive for the full drag.
@@ -214,6 +229,12 @@ public struct SlidingTabBar<Item: Identifiable, Chip: View>: View where Item.ID:
                     if newWidth > 0 {
                         measuredWidths[item.id] = newWidth
                     }
+                }
+                .background {
+                    // Wider than the chip, so scrolling to it keeps an inset.
+                    Color.clear
+                        .id(RevealTarget(id: item.id))
+                        .padding(.horizontal, -horizontalPadding)
                 }
                 .contentShape(Rectangle())
                 .onTapGesture { activeID = item.id }
@@ -290,11 +311,18 @@ public struct SlidingTabBar<Item: Identifiable, Chip: View>: View where Item.ID:
     private func beginDrag(at x: CGFloat) {
         let layout = layout
         guard let newDrag = TabDrag(startingAt: x, in: layout) else { return }
+        scrollTracker.pointerStartX = x + scrollTracker.rowMinX
+        scrollTracker.pointerX = scrollTracker.pointerStartX
         gapSlot = newDrag.slot(in: layout)
         drag = newDrag
     }
 
     private func moveDrag(to x: CGFloat) {
+        scrollTracker.pointerX = x + scrollTracker.rowMinX
+        updateDrag(to: x)
+    }
+
+    private func updateDrag(to x: CGFloat) {
         guard var current = drag else { return }
         let layout = layout
         current.move(to: x, in: layout)
@@ -321,11 +349,62 @@ public struct SlidingTabBar<Item: Identifiable, Chip: View>: View where Item.ID:
         if didMove { onReorderCommit?() }
     }
 
+    // MARK: - Edge scrolling
+
+    /// Runs for the length of a drag. Ends when `drag` changes, which covers
+    /// drops and cancellation.
+    private func scrollWhileDraggingAtEdge() async {
+        guard let id = drag?.id else { return }
+        let clock = ContinuousClock()
+        var last = clock.now
+        // The running scroll target. Advancing it, rather than the reported
+        // offset, keeps the bar moving even if an inset is misreported.
+        var target: CGFloat?
+        while true {
+            do { try await clock.sleep(for: .milliseconds(16)) } catch { return }
+            let now = clock.now
+            // Cap the step so a stall does not turn into a jump.
+            let elapsed = min((now - last) / .seconds(1), 0.05)
+            last = now
+
+            guard isOverflowing, items.contains(where: { $0.id == id }) else {
+                target = nil
+                continue
+            }
+            let velocity = EdgeScroll.velocity(
+                pointerX: scrollTracker.pointerX,
+                startX: scrollTracker.pointerStartX,
+                viewportWidth: viewportWidth
+            )
+            guard velocity != 0 else {
+                target = nil
+                continue
+            }
+            // Targets count from the leading edge; velocity is left to right.
+            let step = (isRightToLeft ? -velocity : velocity) * elapsed
+            let range = scrollTracker.targetRange
+            let current = target ?? scrollTracker.target
+            let next = min(max(current + step, range.lowerBound), range.upperBound)
+            if next != current {
+                scrollPosition.scrollTo(x: next)
+            }
+            target = next
+        }
+    }
+
     private func cancelDrag() {
         guard drag != nil else { return }
         withAnimation(dropAnimation) { drag = nil }
     }
 }
+
+/// Scroll target for bringing a tab into view.
+private struct RevealTarget<ID: Hashable>: Hashable {
+    let id: ID
+}
+
+/// Coordinate space of the visible area of the bar.
+private let viewportSpace = "SlidingTabBar.viewport"
 
 /// Clips the left and right sides only.
 private struct SideClip: Shape {
