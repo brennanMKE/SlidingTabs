@@ -28,6 +28,25 @@ public struct DefaultTabChip: View {
     private let mutedColor: Color
 
     @State private var isHovered: Bool = false
+    @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
+
+    /// Touch has no hover, so the close button is always visible on iOS.
+    private var showsCloseButton: Bool {
+        #if os(iOS)
+        true
+        #else
+        isHovered || isActive
+        #endif
+    }
+
+    /// Extra touch area around the close button.
+    private var closeButtonOutset: CGFloat {
+        #if os(iOS)
+        8
+        #else
+        0
+        #endif
+    }
 
     /// Active tab never shows the dot, even if `hasUnseen` somehow lingers.
     private var showsUnseenDot: Bool { hasUnseen && !isActive }
@@ -64,40 +83,39 @@ public struct DefaultTabChip: View {
                 if showsUnseenDot {
                     Circle()
                         .fill(accent)
-                        .frame(width: 6, height: 6)
+                        .frame(width: 6 * textScale, height: 6 * textScale)
                 } else {
-                    Color.clear.frame(width: 6, height: 6)
+                    Color.clear.frame(width: 6 * textScale, height: 6 * textScale)
                 }
             }
 
             if let systemImage {
                 Image(systemName: systemImage)
-                    .font(.system(size: 10))
+                    .font(.system(size: 10 * textScale))
                     .foregroundStyle(isActive ? accent : mutedColor)
             }
 
             Text(title)
-                .font(.system(size: 12, weight: isActive ? .semibold : .regular))
+                .font(.system(size: 12 * textScale, weight: isActive ? .semibold : .regular))
                 .foregroundStyle(textColor)
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
 
             // Reserve the close-button slot so the chip width doesn't jump
-            // on hover. Hidden when not hovering and not active. Omitted
-            // entirely if onClose is nil.
+            // on hover. Omitted entirely if onClose is nil.
             if let onClose {
                 ZStack {
-                    if isHovered || isActive {
+                    if showsCloseButton {
                         Button(action: onClose) {
                             Image(systemName: "xmark")
-                                .font(.system(size: 9, weight: .bold))
+                                .font(.system(size: 9 * textScale, weight: .bold))
                                 .foregroundStyle(mutedColor)
-                                .frame(width: 14, height: 14)
-                                .contentShape(Rectangle())
+                                .frame(width: 14 * textScale, height: 14 * textScale)
+                                .contentShape(Rectangle().inset(by: -closeButtonOutset))
                         }
                         .buttonStyle(.plain)
                     } else {
-                        Color.clear.frame(width: 14, height: 14)
+                        Color.clear.frame(width: 14 * textScale, height: 14 * textScale)
                     }
                 }
             }
@@ -115,6 +133,16 @@ public struct DefaultTabChip: View {
         .contentShape(Rectangle())
         .onHover { hovering in
             isHovered = hovering
+        }
+        // One element per tab; closing is an action, so it does not depend on
+        // the close button being visible.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(showsUnseenDot ? Text("Unseen changes") : Text(verbatim: ""))
+        .accessibilityActions {
+            if let onClose {
+                Button("Close Tab", action: onClose)
+            }
         }
     }
 }
@@ -135,7 +163,15 @@ private struct PreviewTab: Identifiable {
     ]
     @Previewable @State var activeID: PreviewTab.ID? = nil
 
-    VStack(spacing: 0) {
+    func close(_ id: PreviewTab.ID) {
+        guard let index = tabs.firstIndex(where: { $0.id == id }) else { return }
+        tabs.remove(at: index)
+        if activeID == id {
+            activeID = tabs.isEmpty ? nil : tabs[min(index, tabs.count - 1)].id
+        }
+    }
+
+    return     VStack(spacing: 0) {
         SlidingTabBar(
             items: $tabs,
             activeID: $activeID,
@@ -146,7 +182,7 @@ private struct PreviewTab: Identifiable {
                 systemImage: "folder.fill",
                 isActive: isActive,
                 hasUnseen: tab.hasUnseen,
-                onClose: { tabs.removeAll { $0.id == tab.id } }
+                onClose: { close(tab.id) }
             )
         }
         .frame(maxWidth: .infinity)
@@ -163,7 +199,7 @@ private struct PreviewTab: Identifiable {
                 systemImage: "folder.fill",
                 isActive: isActive,
                 hasUnseen: tab.hasUnseen,
-                onClose: { tabs.removeAll { $0.id == tab.id } }
+                onClose: { close(tab.id) }
             )
         }
         .frame(maxWidth: .infinity)

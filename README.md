@@ -6,7 +6,9 @@ A Safari-style horizontal tab bar for SwiftUI with drag-to-reorder. Bring your o
 
 ## Features
 
-- Drag-to-reorder with a phantom-slot, ghost + placeholder layout — the dragged chip floats above the bar while neighbors slide naturally into the wake.
+- Drag-to-reorder — the dragged chip floats above the bar while neighbors slide to open a gap where it will land. On iOS and iPadOS, press and hold a tab to start dragging.
+- Scrolls horizontally when tabs do not fit, and keeps the active tab in view.
+- Supports VoiceOver (including reordering with "Move Left" and "Move Right" actions), Dynamic Type, Reduce Motion, and right-to-left layouts.
 - Variable chip widths, measured per-chip via `onGeometryChange`.
 - Safari-style swap threshold: a chip swaps the instant the cursor enters another chip's `[anchorX, anchorX + width)` range.
 - Generic over your `Identifiable` item type. You own the array and the active selection.
@@ -16,7 +18,7 @@ A Safari-style horizontal tab bar for SwiftUI with drag-to-reorder. Bring your o
 ## Requirements
 
 - Swift 6.3+
-- iOS 18, macOS 15, tvOS 18, watchOS 11, visionOS 2
+- macOS 15, iOS 18, or iPadOS 18
 
 ## Installation
 
@@ -61,10 +63,19 @@ struct ContentView: View {
                 systemImage: "folder.fill",
                 isActive: isActive,
                 hasUnseen: tab.hasUnseen,
-                onClose: { tabs.removeAll { $0.id == tab.id } }
+                onClose: { close(tab.id) }
             )
         }
         .onAppear { activeID = tabs.first?.id }
+    }
+
+    /// Closes a tab, selecting a neighbor if it was the active one.
+    private func close(_ id: Tab.ID) {
+        guard let index = tabs.firstIndex(where: { $0.id == id }) else { return }
+        tabs.remove(at: index)
+        if activeID == id {
+            activeID = tabs.isEmpty ? nil : tabs[min(index, tabs.count - 1)].id
+        }
     }
 }
 ```
@@ -87,7 +98,7 @@ SlidingTabBar(items: $tabs, activeID: $activeID) { tab, isActive in
 | --- | --- | --- |
 | `spacing` | `6` | Horizontal gap between chips. |
 | `defaultItemWidth` | `200` | Fallback width for chips not yet measured. |
-| `barHeight` | `36` | Pinned bar height. |
+| `barHeight` | `36` | Bar height at the default text size; scales with Dynamic Type. |
 | `horizontalPadding` | `12` | Leading/trailing padding inside the bar. |
 | `verticalPadding` | `6` | Top/bottom padding inside the bar. |
 | `onReorderCommit` | `nil` | Called once after a drop mutates the items array. |
@@ -95,7 +106,7 @@ SlidingTabBar(items: $tabs, activeID: $activeID) { tab, isActive in
 
 ## How the drag works
 
-The HStack does all layout for non-dragged chips — no per-chip `.offset(x:)` compensation. The dragged chip is a separate floating overlay that follows the cursor 1:1. At its original index sits a ghost cell (transparent) whose width animates between the chip's measured width and `0`; at the phantom slot index sits a transparent placeholder of the dragged chip's width. SwiftUI animates the HStack reflow as the placeholder moves and the ghost shrinks/grows.
+The HStack does all layout for non-dragged chips — no per-chip `.offset(x:)` compensation. The dragged chip is a separate floating overlay that follows the cursor 1:1. Its own cell in the HStack becomes a transparent gap of the same width, which moves to the slot where the chip would land; SwiftUI animates the neighbors as the HStack reflows. The items array changes once, on drop. A cancelled drag changes nothing.
 
 See `Sources/SlidingTabs/SlidingTabBar.swift` for the full doc comment.
 
