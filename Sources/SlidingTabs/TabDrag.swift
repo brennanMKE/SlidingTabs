@@ -9,6 +9,9 @@ struct TabDrag<ID: Hashable> {
     let width: CGFloat
     /// Distance from the dragged tab's leading edge to the cursor.
     private let grabOffset: CGFloat
+    private let startX: CGFloat
+    /// Whether the cursor has moved far enough to count as a drag, not a press.
+    private(set) var hasMoved = false
     /// Leading-edge x of the cursor.
     private(set) var cursorX: CGFloat
 
@@ -21,6 +24,7 @@ struct TabDrag<ID: Hashable> {
         id = layout.ids[index]
         width = layout.width(at: index)
         grabOffset = leadingX - layout.anchor(at: index)
+        startX = leadingX
         cursorX = leadingX
     }
 
@@ -30,6 +34,7 @@ struct TabDrag<ID: Hashable> {
     /// - Parameter x: The cursor position, measured from the left edge.
     mutating func move(to x: CGFloat, in layout: TabLayout<ID>) {
         cursorX = layout.leadingX(fromLeft: x)
+        if abs(cursorX - startX) > 4 { hasMoved = true }
     }
 
     /// The slot the tab would land in if dropped now.

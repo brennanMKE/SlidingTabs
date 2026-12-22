@@ -74,6 +74,18 @@ struct TabDragTests {
         #expect(drag.slot(in: layout) == 2)
     }
 
+    @Test("small movements count as a press, not a drag")
+    func pressVersusDrag() throws {
+        let layout = makeLayout()
+        var drag = try #require(TabDrag(startingAt: 120, in: layout))
+        drag.move(to: 123, in: layout)
+        #expect(!drag.hasMoved)
+        drag.move(to: 130, in: layout)
+        #expect(drag.hasMoved)
+        drag.move(to: 120, in: layout)
+        #expect(drag.hasMoved, "returning to the start is still a drag")
+    }
+
     @Test("right-to-left drags start on the right and move left")
     func rightToLeft() throws {
         let layout = makeLayout(isRightToLeft: true)

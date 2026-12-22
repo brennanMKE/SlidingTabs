@@ -75,7 +75,9 @@ public struct SlidingTabBar<Item: Identifiable, Chip: View>: View where Item.ID:
     ///   - onAdd: If non-nil, a "+" button is rendered after the chips and
     ///     invokes this closure on tap. If nil, no add button is shown.
     ///   - chip: A view builder that renders one chip. Receives the item and
-    ///     a `Bool` indicating whether it is the active tab.
+    ///     a `Bool` indicating whether it is the active tab. For accessibility
+    ///     each chip is combined into one element, and buttons inside it become
+    ///     actions on that element.
     public init(
         items: Binding<[Item]>,
         activeID: Binding<Item.ID?>,
@@ -311,6 +313,10 @@ public struct SlidingTabBar<Item: Identifiable, Chip: View>: View where Item.ID:
         withAnimation(dropAnimation) {
             if didMove { items = reordered }
             drag = nil
+        }
+        // On iOS a slow tap is recognized as a hold, so select the tab here.
+        if !current.hasMoved, items.contains(where: { $0.id == current.id }) {
+            activeID = current.id
         }
         if didMove { onReorderCommit?() }
     }
