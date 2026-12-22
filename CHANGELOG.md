@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-21
+
 ### Added
 
 - Holding a dragged tab near either edge scrolls the bar, so a tab can be moved anywhere in an overflowing row in one drag.
@@ -45,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Phantom-slot, ghost + placeholder reorder mechanic with per-chip width measurement via `onGeometryChange`.
 - Optional `onAdd` "+" button and `onReorderCommit` callback.
 
-[Unreleased]: https://github.com/brennanMKE/SlidingTabs/compare/1.0.1...HEAD
+[Unreleased]: https://github.com/brennanMKE/SlidingTabs/compare/1.0.2...HEAD
+[1.0.2]: https://github.com/brennanMKE/SlidingTabs/compare/1.0.1...1.0.2
 [1.0.1]: https://github.com/brennanMKE/SlidingTabs/compare/1.0.0...1.0.1
 [1.0.0]: https://github.com/brennanMKE/SlidingTabs/releases/tag/1.0.0
